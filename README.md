@@ -415,7 +415,7 @@ uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
 - [x] Live root URL opens logged out and returns the React console.
 - [x] `/api/health` reports both model and Gemini ready.
 - [x] One live investigation completes and displays tool calls.
-- [ ] Stop, error/retry, and approval work on the deployed service.
+- [x] Stop, error/retry, and approval work on the deployed service.
 - [x] No API key appears in GitHub, browser source, logs, screenshots, or video.
 
 ---
