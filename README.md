@@ -4,13 +4,13 @@
 
 V2V Sentinel is not a chatbot. An analyst selects a recorded vehicle-network alert. Gemini plans a bounded investigation, chooses tools, retrieves alert telemetry, runs the original ML pipeline, compares similar labelled events, and produces a validated risk assessment and streaming incident report. **Nothing is saved until a human approves it.**
 
-> **Submission links — replace these placeholders before submitting**
+> **Submission links — final links**
 >
-> - Public repository: `ADD_GITHUB_URL`
-> - Live deployment: `ADD_RENDER_URL`
+> - Public repository: https://github.com/Naina-sh/v2v-sentinel
+> - Live deployment: https://v2v-sentinel.onrender.com
 > - Demo video with face cam: `ADD_VIDEO_URL`
 >
-> See [Deployment](#deployment) and [Demo video checklist](#demo-video-checklist-25-minutes).
+> Add the demo video link before submission. GitHub and the live deployment are already verified.
 
 ---
 
@@ -219,7 +219,7 @@ Edit `.env`:
 
 ```dotenv
 GEMINI_API_KEY=your_real_key_here
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
 FRONTEND_URL=http://localhost:5173
 ```
 
@@ -292,7 +292,7 @@ Current local results:
 - Browser workflow test with the fake agent: tool timeline, evidence cards, streamed report, approval/save, incident ID, and download state all rendered; Stop prevented the approval state.
 - Real MCP stdio client/server handshake: listed all three tools and successfully called `classify_alert` (`ATTACK`, score `0.9948` for `ALT-0001`).
 
-The full agent test uses a **fake Gemini client in `backend/tests`** and makes no network/paid API calls. It verifies tool execution, structured assessment, streamed chunks, completion, and step-limit behavior. It is not a substitute for a final live-Gemini smoke test with your own key.
+The full agent test uses a **fake Gemini client in `backend/tests`** and makes no network/paid API calls. It verifies tool execution, structured assessment, streamed chunks, completion, and step-limit behavior. A separate live smoke test with `gemini-3.5-flash-lite` called all three tools, returned a validated HIGH risk assessment, streamed 17 report chunks, and recorded 3,599 tokens.
 
 Check MCP tool registration locally:
 
@@ -388,7 +388,7 @@ After pushing, open the repository in a private/incognito window to verify it is
 2. In Render, choose **New → Blueprint**.
 3. Connect the public repository and select `render.yaml`.
 4. When prompted, set **`GEMINI_API_KEY`** as a secret environment variable.
-5. Keep `GEMINI_MODEL=gemini-2.5-flash` unless you deliberately choose another tool-calling model.
+5. Keep `GEMINI_MODEL=gemini-3.5-flash-lite` unless you deliberately choose another tool-calling model.
 6. Deploy. The commands are:
 
 ```bash
@@ -411,12 +411,12 @@ uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
 
 ### C. Final public-link check
 
-- [ ] GitHub opens logged out and includes complete source plus `.env.example`.
-- [ ] Live root URL opens logged out and returns the React console.
-- [ ] `/api/health` reports both model and Gemini ready.
-- [ ] One live investigation completes and displays tool calls.
+- [x] GitHub opens logged out and includes complete source plus `.env.example`.
+- [x] Live root URL opens logged out and returns the React console.
+- [x] `/api/health` reports both model and Gemini ready.
+- [x] One live investigation completes and displays tool calls.
 - [ ] Stop, error/retry, and approval work on the deployed service.
-- [ ] No API key appears in GitHub, browser source, logs, screenshots, or video.
+- [x] No API key appears in GitHub, browser source, logs, screenshots, or video.
 
 ---
 

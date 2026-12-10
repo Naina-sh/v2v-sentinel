@@ -54,7 +54,7 @@ class SentinelAgent:
 
     def __init__(self, tools: ToolService, client: Any = None, max_steps: int = 5):
         self.tools = tools
-        self.model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+        self.model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
         api_key = os.getenv("GEMINI_API_KEY")
         self.client = client or (genai.Client(api_key=api_key) if api_key else None)
         self.max_steps = max_steps
@@ -136,7 +136,7 @@ class SentinelAgent:
                     }
                     response_parts.append(types.Part.from_function_response(name=name, response={"result": result}))
 
-                contents.append(types.Content(role="tool", parts=response_parts))
+                contents.append(types.Content(role="user", parts=response_parts))
                 if required.issubset(evidence):
                     gathered_all = True
                     break
