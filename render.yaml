@@ -6,7 +6,6 @@ services:
     plan: free
     region: oregon
     branch: main
-    pythonVersion: "3.12.4"
     buildCommand: pip install -r backend/requirements.txt && cd vehicle-ui && npm ci && npm run build
     startCommand: uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
