@@ -1,0 +1,22 @@
+# One Render web service: builds React, then serves it and FastAPI together.
+services:
+  - type: web
+    name: v2v-sentinel
+    runtime: python
+    plan: free
+    region: oregon
+    branch: main
+    pythonVersion: "3.12.4"
+    buildCommand: pip install -r backend/requirements.txt && cd vehicle-ui && npm ci && npm run build
+    startCommand: uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.4"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: NODE_VERSION
+        value: "22.14.0"

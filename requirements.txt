@@ -1,0 +1,15 @@
+# --- V2V IDS Console deployment requirements (Render Free, Python 3.12) ---
+# Pinned to the exact versions the models were built/tested with locally.
+
+# tensorflow-cpu = same code/engine as tensorflow, minus GPU (CUDA) libraries.
+# Fully compatible with the .keras LSTM model (saved with TF 2.19 / Keras 3).
+# Using it instead of full tensorflow saves ~1 GB disk and significant RAM
+# on Render's free tier (512 MB).
+tensorflow-cpu==2.19.0
+
+streamlit==1.54.0
+pandas==2.3.0
+numpy==1.26.4
+scikit-learn==1.8.0
+plotly==6.6.0
+joblib==1.5.3

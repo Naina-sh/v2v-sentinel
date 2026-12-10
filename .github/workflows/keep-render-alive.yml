@@ -1,0 +1,22 @@
+name: Keep Render Alive
+
+# Sends a lightweight GET request to the live Render URL every 10 minutes
+# so the free web service keeps receiving traffic and never spins down
+# (and the workspace never gets flagged for inactivity).
+on:
+  schedule:
+    - cron: "*/10 * * * *"   # every 10 minutes, UTC
+  workflow_dispatch:          # allows manual "Run workflow" from the Actions tab
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Render service
+        run: |
+          echo "Sending keep-alive GET to Render..."
+          curl --silent --show-error --max-time 90 \
+            "https://v2v-sentinel.onrender.com/api/health" \
+            -o /dev/null \
+            -w "Render keep-alive -> HTTP %{http_code} in %{time_total}s\n" \
+            || echo "Ping completed (non-2xx is fine - the request still counts as traffic)"

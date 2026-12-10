@@ -1,0 +1,27 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+:root {
+  font-family: "DM Sans", system-ui, sans-serif;
+  color: #e8f0ed;
+  background: #08110f;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --bg: #08110f;
+  --panel: #101c19;
+  --panel-2: #14231f;
+  --border: #263a34;
+  --text: #e8f0ed;
+  --muted: #91a69e;
+  --accent: #62e6b2;
+  --accent-dark: #143e31;
+  --amber: #f5bd63;
+  --red: #ff7d7d;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; }
+button { font: inherit; }
+button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+button:disabled { cursor: not-allowed; opacity: .5; }
+code, pre, .mono { font-family: "IBM Plex Mono", monospace; }
+::selection { background: #285d4b; color: white; }

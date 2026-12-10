@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Local secrets (keep .env.example)
+.env
+.env.*
+!.env.example
+
+# Runtime data
+backend/data/*.jsonl
+
+# Frontend / test output
+node_modules/
+vehicle-ui/dist/
+vehicle-ui/build/
+coverage/
+*.tsbuildinfo
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

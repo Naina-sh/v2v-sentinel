@@ -1,0 +1,12 @@
+fastapi==0.115.6
+starlette==0.41.3
+sse-starlette==2.2.1
+uvicorn==0.42.0
+pydantic==2.12.5
+python-dotenv==1.2.2
+google-genai==2.16.0
+mcp==1.26.0
+pandas==2.3.0
+numpy==1.26.4
+scikit-learn==1.8.0
+joblib==1.5.3
