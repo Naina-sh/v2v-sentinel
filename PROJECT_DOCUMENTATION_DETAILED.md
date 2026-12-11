@@ -1,4 +1,3 @@
-# =============================================================================
 # COMPLETE PROJECT DOCUMENTATION
 # Hybrid IDS (Intrusion Detection System) for V2V Communication
 
@@ -15,7 +14,6 @@
 
 ## =========================================================================
 ## 1. PROJECT OVERVIEW
-## =========================================================================
 
 ### What is this project?
 This project is an **Intrusion Detection System (IDS)** designed for
@@ -63,7 +61,6 @@ We are predicting a **binary classification target**:
 
 ## =========================================================================
 ## 2. DATASETS USED
-## =========================================================================
 
 ### Two datasets were used and merged together:
 
@@ -132,7 +129,7 @@ We are predicting a **binary classification target**:
 
 ## =========================================================================
 ## 3. RANDOM FOREST MODEL WITH SMOTE (vehicle_model_smote_v2.py) 
-## =========================================================================
+
 
 This file trains a standalone Random Forest classifier with SMOTE oversampling
 to detect attacks in V2V messages.
@@ -317,7 +314,6 @@ importances = model.feature_importances_
 
 ## =========================================================================
 ## 4. HYBRID LSTM + RANDOM FOREST MODEL (HybridModel_v2.py) — LINE BY LINE
-## =========================================================================
 
 This is the main model of the project. It combines a deep learning model (LSTM)
 with a traditional ML model (Random Forest) for superior attack detection.
@@ -525,7 +521,6 @@ rf.fit(X_train_combined, y_train_res)
 
 ## =========================================================================
 ## 5. FUSION IDS SYSTEM (fusion_ids_system_v2.py)
-## =========================================================================
 
 This file combines TWO different IDS systems into one "Fusion" system for
 a more robust final decision. Think of it like getting a second opinion.
@@ -629,7 +624,6 @@ that doesn't use ML. Fusing ML + rules gives diversity in detection approaches.
 
 ## =========================================================================
 ## 6. ACCURACY ANALYSIS AND INTERPRETATION
-## =========================================================================
 
 ### 6A. Expected Accuracy of Each Model
 
@@ -682,9 +676,5 @@ Here's why we can trust it:
 5. **Comparison with literature**: Published research papers on V2V IDS
    typically report 85-95% accuracy, which matches our range.
 
-**The ORIGINAL models had 98%+ accuracy — THAT was fake because**:
-- SMOTE was applied before splitting → synthetic test data leaked from training
-- Kaggle labels were wrong (all labeled as attack)
-- No regularization → model memorized the data
 
 
