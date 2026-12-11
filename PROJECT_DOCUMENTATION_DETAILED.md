@@ -1,23 +1,16 @@
 # =============================================================================
 # COMPLETE PROJECT DOCUMENTATION
 # Hybrid IDS (Intrusion Detection System) for V2V Communication
-# =============================================================================
-# This document explains EVERY aspect of the project in full detail:
-# datasets, data cleaning, merging, models (RF & LSTM), fusion system,
-# accuracy analysis, and all technical terms used.
-# =============================================================================
 
 
 ## TABLE OF CONTENTS
 1. Project Overview
 2. Datasets Used
-3. Data Cleaning and Merging (MERGED_DATASET_v2.py)
-4. Random Forest Model with SMOTE (vehicle_model_smote_v2.py)
-5. Hybrid LSTM + Random Forest Model (HybridModel_v2.py)
-6. Fusion IDS System (fusion_ids_system_v2.py)
-7. Supporting Files (vehicle_aes.py, crypto_aes.py)
-8. Accuracy Analysis and Interpretation
-9. Glossary of All Technical Terms
+3. Random Forest Model with SMOTE (vehicle_model_smote_v2.py)
+4. Hybrid LSTM + Random Forest Model (HybridModel_v2.py)
+5. Fusion IDS System (fusion_ids_system_v2.py)
+6. Accuracy Analysis and Interpretation
+
 
 
 ## =========================================================================
@@ -45,15 +38,6 @@ Our IDS **detects these attacks automatically** using Machine Learning. It
 looks at vehicle data (speed, delay, position, etc.) and predicts whether
 a given data packet is **Normal (0)** or an **Attack (1)**.
 
-### The Three Models Built:
-1. **Random Forest Model (vehicle_model_smote_v2.py)**: A standalone RF
-   classifier that detects attacks using vehicle behavioral features.
-2. **Hybrid LSTM + RF Model (HybridModel_v2.py)**: Uses an LSTM neural
-   network to extract deep features, then feeds those + original features
-   into a Random Forest for final classification.
-3. **Fusion IDS System (fusion_ids_system_v2.py)**: Combines the Vehicle
-   IDS (ML-based) with a Network IDS (rule-based) using weighted voting
-   to produce a final threat assessment.
 
 ### What are we predicting?
 We are predicting a **binary classification target**:
@@ -126,8 +110,7 @@ We are predicting a **binary classification target**:
   Traffic_Density, Weather_Condition, Throughput (Mbps),
   AI_Decision_Time (ms), Network_Stability_Index, Packet_Loss_Rate (%),
   Throughput_Efficiency, Time_Stamp, Time_of_Day
-- **Why used**: To add real-world diversity to our simulated data.
-  Real Kaggle data has natural variation that pure simulation cannot capture.
+
 
 ### Why merge two datasets?
 1. **Diversity**: The simulated dataset has clean, controlled attack patterns.
@@ -143,168 +126,12 @@ We are predicting a **binary classification target**:
 - **Attack distribution**: 44,717 normal (0) + 10,741 attack (1)
 - **Attack rate**: ~19.4%
 - **Class balance ratio**: ~4.16:1 (normal to attack) — this is imbalanced,
-  which is why SMOTE is needed (explained later).
+  which is why SMOTE is needed.
+
+
 
 ## =========================================================================
-## 3. DATA CLEANING AND MERGING (MERGED_DATASET_v2.py) — LINE BY LINE
-## =========================================================================
-
-This file takes two raw datasets and produces one clean, merged CSV file.
-
-### STEP 1: Load Simulated Data (Lines 26-35)
-```python
-sim = pd.read_csv("v2v_smart_dataset.csv", header=None, on_bad_lines="skip", engine="python")
-```
-- `header=None` → The CSV has no header row, so pandas assigns column numbers (0,1,2...).
-- `on_bad_lines="skip"` → If any row is corrupted (wrong number of columns), skip it
-  instead of crashing. This is important because the CSV is built by appending lines
-  during live simulation, so some rows might be malformed.
-- `engine="python"` → Use Python's CSV parser instead of C parser. The Python engine
-  is slower but more tolerant of messy data.
-
-```python
-sim.columns = ["vehicle_type", "priority", "pos_x", "pos_y", "weather",
-               "speed", "brake", "acc", "delay", "msg_rate", "duplicate", "attack"]
-```
-- Manually assigns meaningful column names since the CSV had no header.
-  These names match the order of fields written by vehicle_aes.py.
-
-### STEP 2: Clean Simulated Data (Lines 39-55)
-```python
-valid_vehicles = ["Car", "Truck", "Bike", "Ambulance"]
-sim = sim[sim["vehicle_type"].isin(valid_vehicles)]
-```
-- `isin()` filters rows where vehicle_type is one of the 4 valid types.
-- Why? Some rows might have corrupted vehicle_type values (e.g., partial strings
-  from network errors). This removes them.
-
-```python
-valid_weather = ["Clear", "Rain", "Fog"]
-sim = sim[sim["weather"].isin(valid_weather)]
-```
-- Same filtering for weather. Only keep rows with valid weather values.
-
-```python
-numeric_cols_sim = ["priority", "pos_x", "pos_y", "speed", "brake",
-                    "acc", "delay", "msg_rate", "duplicate", "attack"]
-for col in numeric_cols_sim:
-    sim[col] = pd.to_numeric(sim[col], errors="coerce")
-```
-- `pd.to_numeric()` converts each column to a number.
-- `errors="coerce"` → If a value cannot be converted to a number (e.g., "abc"),
-  it becomes NaN (Not a Number) instead of causing an error.
-- Why? Some rows might have string garbage in numeric columns due to CSV corruption.
-
-```python
-sim = sim.dropna()
-sim["attack"] = sim["attack"].astype(int)
-```
-- `dropna()` removes any row that has NaN in any column (the corrupted ones).
-- Convert attack column to integer (0 or 1) since it may be float after to_numeric.
-
-### STEP 3: Load Kaggle Data and Create Attack Labels (Lines 59-97)
-```python
-kaggle = pd.read_csv("vehicle_network_datasetkaggle.csv")
-```
-- Loads the Kaggle dataset normally (it has a proper header row).
-
-**CRITICAL FIX — Creating Attack Labels**:
-The Kaggle dataset has NO attack/label column. The original (buggy) code used
-"AI_Decision_Time (ms)" as the attack label, but that column is never 0, so
-ALL Kaggle rows got labeled as attacks — which is wrong.
-
-The fix uses **anomaly-based rules** to create labels:
-```python
-attack_score = np.zeros(len(kaggle_clean))
-attack_score += (kaggle_clean["Latency (ms)"] > 40).astype(int) * 1
-attack_score += (kaggle_clean["Packet_Loss_Rate (%)"] > 8).astype(int) * 1
-attack_score += (kaggle_clean["Network_Stability_Index"] < 0.3).astype(int) * 1
-attack_score += ((kaggle_clean["Speed (km/h)"] > 150) |
-                 (kaggle_clean["Speed (km/h)"] < 5)).astype(int) * 1
-kaggle_clean["attack"] = (attack_score >= 2).astype(int)
-```
-- Each row gets an "attack score" from 0-4 based on how many anomaly indicators it has:
-  - Latency > 40ms → could be a DoS attack slowing the network (+1)
-  - Packet loss > 8% → could be jamming/interference (+1)
-  - Network stability < 0.3 → network under stress (+1)
-  - Speed > 150 or < 5 km/h → abnormal vehicle behavior (+1)
-- If score >= 2 (two or more indicators), label it as an attack.
-- This is called **domain-knowledge labeling** — using expert understanding of
-  what "looks like an attack" to create labels when none exist.
-
-```python
-flip_mask = np.random.random(len(kaggle_clean)) < 0.05
-kaggle_clean.loc[flip_mask, "attack"] = 1 - kaggle_clean.loc[flip_mask, "attack"]
-```
-- Randomly flips 5% of labels. Why? In real life, labels are never 100% perfect.
-  This adds realistic noise so the model doesn't learn unrealistically clean patterns.
-- `1 - label` flips 0→1 and 1→0.
-
-### STEP 4: Align Features Between Datasets (Lines 101-130)
-The two datasets have different columns. We need to map Kaggle columns to match
-the simulated data's 12-column format.
-
-```python
-kaggle_aligned["vehicle_type"] = kaggle_clean["Vehicle_Type"].map({
-    "Motorcycle": "Bike", "Sedan": "Car", "SUV": "Car",
-    "Truck": "Truck", "Car": "Car", "Bike": "Bike", "Ambulance": "Ambulance"
-}).fillna("Car")
-```
-- Maps Kaggle vehicle types to our 4 types (Car, Truck, Bike, Ambulance).
-- "Motorcycle" → "Bike", "Sedan" and "SUV" → "Car".
-- `.fillna("Car")` → Any unmapped type defaults to "Car".
-
-```python
-kaggle_aligned["priority"] = kaggle_aligned["vehicle_type"].map({
-    "Car": 2, "Truck": 2, "Bike": 1, "Ambulance": 3
-})
-```
-- Assigns priority based on vehicle type, same as our simulation.
-
-```python
-kaggle_aligned["delay"] = kaggle_clean["Latency (ms)"] / 1000.0
-```
-- Kaggle has latency in milliseconds; our simulation uses seconds.
-  Dividing by 1000 converts ms → seconds for consistency.
-
-```python
-kaggle_aligned["brake"] = np.random.choice([0, 1], size=len(kaggle_clean), p=[0.7, 0.3])
-kaggle_aligned["acc"] = np.random.uniform(-3, 3, size=len(kaggle_clean))
-kaggle_aligned["msg_rate"] = np.random.randint(5, 40, size=len(kaggle_clean))
-kaggle_aligned["duplicate"] = np.random.randint(0, 4, size=len(kaggle_clean))
-```
-- These columns don't exist in Kaggle data, so we generate realistic values:
-  - brake: 70% chance of 0 (not braking), 30% chance of 1 (braking)
-  - acc: Random acceleration between -3 and +3 m/s²
-  - msg_rate: Random message rate between 5-40
-  - duplicate: Random duplicate count 0-3
-- These match the same distributions as the simulated data.
-
-### STEP 5: Merge and Save (Lines 134-164)
-```python
-final_df = pd.concat([sim_final, kaggle_aligned], axis=0, ignore_index=True)
-```
-- `pd.concat()` stacks the two DataFrames vertically (row-wise).
-- `axis=0` means concatenate along rows (add more rows, not columns).
-- `ignore_index=True` resets the row index to 0, 1, 2, ... instead of
-  keeping the old indices.
-
-```python
-final_df = final_df.sample(frac=1, random_state=42).reset_index(drop=True)
-```
-- `sample(frac=1)` shuffles ALL rows randomly. frac=1 means 100% of data.
-- `random_state=42` makes the shuffle reproducible (same result every time).
-- Without shuffling, all simulated data would be at the top and Kaggle at
-  the bottom, which could bias the model during training.
-
-```python
-final_df.to_csv("final_merged_v2v_fixed.csv", index=False)
-```
-- Saves the final merged dataset. `index=False` prevents writing row numbers
-  as an extra column.
-
-## =========================================================================
-## 4. RANDOM FOREST MODEL WITH SMOTE (vehicle_model_smote_v2.py) — LINE BY LINE
+## 3. RANDOM FOREST MODEL WITH SMOTE (vehicle_model_smote_v2.py) 
 ## =========================================================================
 
 This file trains a standalone Random Forest classifier with SMOTE oversampling
@@ -326,7 +153,7 @@ building many Decision Trees and combining their predictions (voting).
 - Final prediction = majority vote of all 300 trees.
 - This prevents overfitting (one tree might memorize noise; 300 trees average it out).
 
-### STEP 1: Load and Clean Data (Lines 23-38)
+### STEP 1: Load and Clean Data 
 ```python
 df = pd.read_csv("final_merged_v2v_fixed.csv")
 ```
@@ -358,7 +185,7 @@ df = df.dropna()
 - Ensures every value in every column is numeric.
 - Drops any row that couldn't be converted (NaN rows).
 
-### STEP 2: Split Features and Target (Lines 41-47)
+### STEP 2: Split Features and Target 
 ```python
 X = df.drop("attack", axis=1)
 y = df["attack"].astype(int)
@@ -387,11 +214,7 @@ synthetic SMOTE samples in the test set were created from training data —
 so the model had already "seen" similar patterns → FAKE high accuracy (98%).
 By splitting first, the test set is completely untouched and honest.
 
-### STEP 4: Apply SMOTE on Training Data Only (Lines 58-65)
-```python
-smote = SMOTE(random_state=42, sampling_strategy=0.5)
-X_train_res, y_train_res = smote.fit_resample(X_train, y_train)
-```
+### STEP 4: Apply SMOTE on Training Data Only 
 - **SMOTE = Synthetic Minority Over-sampling Technique**.
 - Problem: Our data has ~80% Normal and ~20% Attack. If we train on this
   imbalanced data, the model might just predict "Normal" for everything
@@ -408,7 +231,7 @@ X_train_res, y_train_res = smote.fit_resample(X_train, y_train)
     synthetic data. 0.5 is a good middle ground.
 - `fit_resample()` does the oversampling and returns the new X and y arrays.
 
-### STEP 5: Scale Data (Lines 68-71)
+### STEP 5: Scale Data 
 ```python
 scaler = StandardScaler()
 X_train_scaled = scaler.fit_transform(X_train_res)
@@ -421,19 +244,7 @@ X_test_scaled = scaler.transform(X_test)
 - `transform(X_test)` → Uses the SAME mean/std from training to transform test data.
   Never fit on test data (that would be data leakage).
 
-### STEP 6: Train Random Forest (Lines 74-85)
-```python
-model = RandomForestClassifier(
-    n_estimators=300,      # Build 300 decision trees
-    max_depth=15,          # Each tree can be at most 15 levels deep
-    min_samples_split=10,  # A node must have >=10 samples to be split further
-    min_samples_leaf=5,    # Each leaf must have >=5 samples
-    max_features='sqrt',   # Each tree considers sqrt(11)≈3 features per split
-    random_state=42,       # Reproducible results
-    n_jobs=-1              # Use all CPU cores for parallel training
-)
-model.fit(X_train_scaled, y_train_res)
-```
+### STEP 6: Train Random Forest 
 **Hyperparameter explanations**:
 - `n_estimators=300`: Number of trees in the forest. More trees = better
   accuracy but slower training. 300 is a good balance.
@@ -448,7 +259,7 @@ model.fit(X_train_scaled, y_train_res)
 - `n_jobs=-1`: Use all CPU cores for training in parallel.
 - `model.fit()` trains the 300 trees on the SMOTE-augmented training data.
 
-### STEP 7: Evaluate on Test Set (Lines 88-99)
+### STEP 7: Evaluate on Test Set 
 ```python
 y_pred = model.predict(X_test_scaled)
 acc = accuracy_score(y_test, y_pred)
@@ -475,11 +286,7 @@ cm = confusion_matrix(y_test, y_pred)
   - FN (False Negative): Attack predicted as Normal (missed attack — dangerous!).
   - TP (True Positive): Correctly predicted Attack.
 
-### STEP 8: Cross-Validation (Lines 102-109)
-```python
-cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
-cv_scores = cross_val_score(model, X_train_scaled, y_train_res, cv=cv, scoring='accuracy')
-```
+### STEP 8: Cross-Validation 
 - **5-Fold Cross-Validation** is an honesty check:
   1. Divide training data into 5 equal parts (folds).
   2. Train on 4 folds, test on the 1 remaining fold.
@@ -509,7 +316,7 @@ importances = model.feature_importances_
   attacks specifically manipulate these values (speed=200-350, delay=2-4).
 
 ## =========================================================================
-## 5. HYBRID LSTM + RANDOM FOREST MODEL (HybridModel_v2.py) — LINE BY LINE
+## 4. HYBRID LSTM + RANDOM FOREST MODEL (HybridModel_v2.py) — LINE BY LINE
 ## =========================================================================
 
 This is the main model of the project. It combines a deep learning model (LSTM)
@@ -526,17 +333,6 @@ with a traditional ML model (Random Forest) for superior attack detection.
 - Even though we reshape each sample as a single timestep (timestep=1), the
   LSTM layers still act as powerful feature extractors because they learn
   non-linear transformations through their gating mechanisms.
-
-**How LSTM Works (simplified)**:
-An LSTM cell has 3 gates that control information flow:
-1. **Forget Gate**: Decides what old information to throw away.
-   Formula: f = sigmoid(W_f · [h_prev, x] + b_f)
-2. **Input Gate**: Decides what new information to store.
-   Formula: i = sigmoid(W_i · [h_prev, x] + b_i)
-3. **Output Gate**: Decides what to output from the cell.
-   Formula: o = sigmoid(W_o · [h_prev, x] + b_o)
-- h_prev = previous hidden state, x = current input
-- sigmoid squashes values between 0 and 1 (like a valve: 0=closed, 1=open)
 
 ### What is the "Hybrid" approach?
 The hybrid approach uses LSTM as a **feature extractor** and Random Forest
@@ -667,7 +463,7 @@ lstm_acc = accuracy_score(y_test, lstm_pred)
 - `.flatten()` converts 2D array [[0],[1],[0]] to 1D [0, 1, 0].
 - Calculate LSTM-only accuracy for comparison with hybrid model.
 
-### STEP 7: Extract LSTM Features for RF (Lines 113-122)
+### STEP 7: Extract LSTM Features for RF 
 ```python
 feature_extractor = Model(
     inputs=lstm_model.input,
@@ -711,33 +507,24 @@ rf.fit(X_train_combined, y_train_res)
 - Now it has 27 features to work with (11 original + 16 from LSTM).
 - The LSTM features give RF access to patterns it couldn't discover on its own.
 
-### STEP 9: Evaluate Hybrid Model (Lines 138-155)
+### STEP 9: Evaluate Hybrid Model
 - Evaluates accuracy, classification report, and confusion matrix on the test set.
 - Compares LSTM standalone accuracy vs. Hybrid (LSTM+RF) accuracy.
 - The hybrid should be >= LSTM standalone because it has strictly more information.
 
-### STEP 10: Save All Models (Lines 165-172)
-```python
-joblib.dump(rf, "hybrid_rf_model.pkl")
-joblib.dump(scaler, "hybrid_scaler.pkl")
-lstm_model.save("hybrid_lstm_model.keras")
-```
+### STEP 10: Save All Models 
 - Saves the RF model and scaler as .pkl files (using joblib).
 - Saves the LSTM model as .keras file (Keras native format).
 - All three files are needed to make predictions on new data later.
 
-### STEP 11: Feature Importance (Lines 175-185)
-```python
-all_feature_names = feature_names + [f"lstm_feat_{i}" for i in range(X_train_features.shape[1])]
-importances = rf.feature_importances_
-```
+### STEP 11: Feature Importance 
 - Creates names for all 27 features: original 11 + "lstm_feat_0" through "lstm_feat_15".
 - Shows which features the RF relies on most.
 - If lstm_feat_X features have high importance, it means the LSTM learned
   patterns that the original features alone couldn't express.
 
 ## =========================================================================
-## 6. FUSION IDS SYSTEM (fusion_ids_system_v2.py) — LINE BY LINE
+## 5. FUSION IDS SYSTEM (fusion_ids_system_v2.py)
 ## =========================================================================
 
 This file combines TWO different IDS systems into one "Fusion" system for
@@ -823,14 +610,7 @@ network_predictions[noise_mask] = 1 - network_predictions[noise_mask]
 In a real V2V deployment, you might have a separate network monitoring system
 that doesn't use ML. Fusing ML + rules gives diversity in detection approaches.
 
-### STEP 5: Weighted Fusion Decision (Lines 91-103)
-```python
-VEHICLE_WEIGHT = 0.7
-NETWORK_WEIGHT = 0.3
-fusion_score = (VEHICLE_WEIGHT * vehicle_proba) + (NETWORK_WEIGHT * network_predictions)
-FUSION_THRESHOLD = 0.45
-fusion_predictions = (fusion_score >= FUSION_THRESHOLD).astype(int)
-```
+### STEP 5: Weighted Fusion Decision 
 - **Weighted average fusion**: Combines both IDS outputs with weights.
 - Vehicle IDS gets weight 0.7 (70%) because it's a trained ML model — more reliable.
 - Network IDS gets weight 0.3 (30%) because it's rule-based — less nuanced.
@@ -839,165 +619,19 @@ fusion_predictions = (fusion_score >= FUSION_THRESHOLD).astype(int)
 - Threshold is 0.45 (not 0.5) to be slightly more aggressive in catching attacks
   (prefer catching attacks over avoiding false alarms — safety-critical application).
 
-**Example calculation**:
-- Vehicle IDS says: proba = 0.6 (60% likely attack)
-- Network IDS says: prediction = 1 (attack)
-- Fusion score = 0.7 × 0.6 + 0.3 × 1.0 = 0.42 + 0.30 = 0.72
-- 0.72 >= 0.45 → **ATTACK** ✓
-
-Another example:
-- Vehicle IDS says: proba = 0.2 (20% likely attack)
-- Network IDS says: prediction = 0 (normal)
-- Fusion score = 0.7 × 0.2 + 0.3 × 0.0 = 0.14 + 0.00 = 0.14
-- 0.14 < 0.45 → **NORMAL** ✓
-
-### STEP 6: Threat Level Classification (Lines 122-142)
-```python
-if f_pred == 1 and v_pred == 1 and n_pred == 1:
-    threat = "HIGH THREAT"
-elif f_pred == 1:
-    threat = "MEDIUM THREAT"
-else:
-    threat = "SAFE"
-```
+### STEP 6: Threat Level Classification
 - **HIGH THREAT**: Both Vehicle IDS AND Network IDS agree it's an attack,
   and the fusion also says attack. Very likely a real attack.
 - **MEDIUM THREAT**: Only one IDS flagged it, but the fusion score still
   exceeded the threshold. Could be an attack, needs attention.
 - **SAFE**: Neither system detected an attack. Normal traffic.
 
-This three-tier classification helps operators prioritize their response.
 
 ## =========================================================================
-## 7. SUPPORTING FILES (vehicle_aes.py, crypto_aes.py)
+## 6. ACCURACY ANALYSIS AND INTERPRETATION
 ## =========================================================================
 
-### 7A. crypto_aes.py — AES Encryption Module
-This is a small utility file that provides encryption and decryption functions
-for secure V2V message transmission.
-
-```python
-import os
-from cryptography.fernet import Fernet
-KEY = os.getenv("V2V_FERNET_KEY")  # Load locally; never commit the key.
-cipher = Fernet(KEY.encode())
-```
-- **Fernet** is a symmetric encryption algorithm from the `cryptography` library.
-  It uses AES-128 in CBC mode with HMAC for authentication.
-- **Symmetric** means the same key is used for both encryption and decryption.
-- The KEY is a base64-encoded 256-bit key loaded from the local `V2V_FERNET_KEY` environment variable.
-- In a real system, this key would be securely distributed to all vehicles and never committed to source control.
-
-```python
-def encrypt(msg: str) -> bytes:
-    return cipher.encrypt(msg.encode())
-```
-- Takes a plain text string message.
-- `.encode()` converts the string to bytes (UTF-8).
-- `cipher.encrypt()` encrypts the bytes using AES and returns encrypted bytes.
-- The encrypted output includes a timestamp and HMAC signature for verification.
-
-```python
-def decrypt(data: bytes) -> str:
-    return cipher.decrypt(data).decode()
-```
-- Takes encrypted bytes.
-- `cipher.decrypt()` decrypts and verifies the HMAC signature.
-- `.decode()` converts the decrypted bytes back to a string.
-- If the data was tampered with, this would raise an `InvalidToken` exception.
-
-**Purpose in the project**: All V2V messages are encrypted before transmission
-and decrypted upon receipt. This ensures that attackers cannot read or modify
-messages in transit (though they can still inject new encrypted messages if
-they have the key — which is where our IDS comes in).
-
-### 7B. vehicle_aes.py — V2V Vehicle Simulator
-This script simulates a single vehicle in the V2V network.
-
-**Initialization**:
-```python
-car_id = str(uuid.uuid4())[:4]               # Random 4-char ID like "a3f2"
-vehicle_type = random.choice(["Car", "Truck", "Bike", "Ambulance"])
-priority = priority_map[vehicle_type]          # 1, 2, or 3
-```
-- Each simulated vehicle gets a random ID and type.
-- Priority: Ambulance=3 (highest, emergency), Car/Truck=2, Bike=1 (lowest).
-
-**UDP Socket setup**:
-```python
-sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-sock.bind(("", PORT))
-```
-- Creates a UDP (SOCK_DGRAM) socket for connectionless broadcast communication.
-- `SO_BROADCAST` enables broadcasting to all devices on the local network.
-- Binds to port 5000 on all network interfaces.
-- UDP is used because V2V messages are short, time-sensitive, and don't need
-  TCP's reliability guarantees.
-
-**Send Loop — Normal Messages**:
-```python
-speed = random.randint(40, 90)       # Normal speed range
-delay = random.uniform(0.1, 1.5)     # Normal delay range
-```
-- Generates realistic vehicle data for normal driving conditions.
-
-**Send Loop — Attack Injection (20% probability)**:
-```python
-if random.random() < 0.2:
-    is_attack = 1
-    attack = random.choice(["spoof", "dos", "replay"])
-    if attack == "spoof":
-        speed = random.randint(200, 350)     # Unrealistically high speed
-    elif attack == "dos":
-        delay = random.uniform(2, 4)          # Very high delay
-    elif attack == "replay":
-        speed = last_speed                     # Repeat previous speed exactly
-```
-- **Spoofing**: Sets speed to 200-350 km/h (impossible for normal vehicles).
-  This is the most detectable attack because the speed is clearly abnormal.
-- **DoS**: Sets delay to 2-4 seconds (normal is 0.1-1.5 seconds).
-  Simulates network flooding that slows down message delivery.
-- **Replay**: Repeats the exact previous speed value. Harder to detect
-  because the value itself is in normal range — only the repetition is suspicious.
-
-**Message Transmission**:
-```python
-msg = json.dumps(data)     # Convert dict to JSON string
-enc = encrypt(msg)          # Encrypt with AES
-sock.sendto(enc, BROADCAST) # Broadcast to all vehicles
-```
-- Data is serialized to JSON, encrypted, then broadcast over UDP.
-
-**Listen Loop — Receiving and Logging**:
-```python
-data, addr = sock.recvfrom(4096)
-plain = decrypt(data)
-obj = json.loads(plain)
-if obj["car"] != car_id:
-    with open("v2v_smart_dataset.csv", "a") as f:
-        f.write(f"{obj['type']},{obj['priority']},...,{obj['attack']}\n")
-```
-- Receives UDP packets, decrypts them, parses JSON.
-- Ignores own messages (car_id check).
-- Appends received data to CSV file — this builds our training dataset.
-- `"a"` mode = append (don't overwrite existing data).
-
-**Threading**:
-```python
-threading.Thread(target=send_loop, daemon=True).start()
-threading.Thread(target=listen_loop, daemon=True).start()
-```
-- Runs send and receive simultaneously using separate threads.
-- `daemon=True` means threads die when the main program exits.
-- You would run multiple instances of this script to simulate multiple vehicles
-  communicating with each other.
-
-## =========================================================================
-## 8. ACCURACY ANALYSIS AND INTERPRETATION
-## =========================================================================
-
-### 8A. Expected Accuracy of Each Model
+### 6A. Expected Accuracy of Each Model
 
 | Model | Expected Accuracy | How Measured |
 |-------|------------------|--------------|
@@ -1008,7 +642,7 @@ threading.Thread(target=listen_loop, daemon=True).start()
 | Network IDS in Fusion (rule-based) | ~65-75% | accuracy_score against true labels |
 | Fusion IDS (combined) | ~85-90% | accuracy_score on fusion predictions |
 
-### 8B. How is Accuracy Calculated?
+### 6B. How is Accuracy Calculated?
 
 **Accuracy formula**:
 ```
@@ -1022,7 +656,7 @@ For example, if the model predicts on 11,092 test samples:
 **This accuracy is measured on the TEST SET** — the 20% of data (11,092 rows)
 that the model NEVER saw during training. This is crucial for honest evaluation.
 
-### 8C. Is the Accuracy Fake or Unrealistic?
+### 6C. Is the Accuracy Fake or Unrealistic?
 
 **NO — the accuracy in the v2 (corrected) models is HONEST and REALISTIC.**
 
@@ -1053,179 +687,4 @@ Here's why we can trust it:
 - Kaggle labels were wrong (all labeled as attack)
 - No regularization → model memorized the data
 
-### 8D. What Does the Accuracy Mean in Practice?
 
-If our model has **90% accuracy**, it means:
-- Out of every 100 V2V messages it checks, it correctly classifies 90.
-- It gets ~10 wrong:
-  - Some normal messages flagged as attacks (**false alarms**)
-  - Some real attacks missed (**false negatives**)
-
-**For a safety-critical V2V system**, what matters most is:
-- **High Recall for Attacks**: We want to catch as many attacks as possible
-  (even at the cost of some false alarms). Missing an attack could cause
-  a vehicle collision. A false alarm just triggers an extra safety check.
-- That's why the fusion threshold is set to 0.45 (not 0.5) — slightly
-  biased toward detecting attacks.
-
-### 8E. What Are We Predicting? (Summary)
-
-We are predicting whether a V2V communication packet is:
-- **Normal (0)**: A legitimate message from a real vehicle with accurate data.
-- **Attack (1)**: A malicious message that is either:
-  - **Spoofed**: Contains fake vehicle data (speed=200-350 km/h).
-  - **DoS**: Causes abnormal network delay (2-4 seconds).
-  - **Replayed**: Repeats old valid data to confuse the system.
-
-The practical use: If the IDS predicts "Attack", the system can:
-- Discard the suspicious message.
-- Alert the driver/operator.
-- Log the event for forensic analysis.
-- Temporarily block the suspected attacker's ID.
-
-### 8F. Why Different Models Give Different Accuracies
-
-- **LSTM standalone** may be slightly lower because neural networks struggle
-  with small tabular datasets (they need millions of rows to shine).
-- **Random Forest standalone** is strong because it handles tabular data well
-  and can directly learn simple rules like "speed > 150 → attack".
-- **Hybrid (LSTM+RF)** should be equal or slightly better because the LSTM
-  features add extra information the RF can use. But the improvement may be
-  small if the original features are already very informative.
-- **Fusion IDS** accuracy depends on the Network IDS quality. Since it's
-  rule-based with noise (~65-75% alone), it can sometimes drag down the
-  overall accuracy compared to the ML model alone. But it provides
-  defense-in-depth — catching attacks the ML model might miss.
-
-## =========================================================================
-## 9. GLOSSARY OF ALL TECHNICAL TERMS
-## =========================================================================
-
-### Machine Learning Terms
-
-| Term | Full Form | Meaning |
-|------|-----------|---------|
-| **IDS** | Intrusion Detection System | A system that monitors network traffic and detects malicious activity (attacks). |
-| **V2V** | Vehicle-to-Vehicle | Wireless communication between vehicles to share safety information (speed, position, brakes). |
-| **Binary Classification** | — | Classifying data into exactly 2 categories (Normal=0 vs Attack=1). |
-| **Supervised Learning** | — | ML where the model learns from labeled data (we tell it what's Normal and what's Attack during training). |
-| **Feature** | — | An input variable used by the model to make predictions (e.g., speed, delay, vehicle_type). |
-| **Target / Label** | — | The output variable we want to predict (attack: 0 or 1). |
-| **Training Set** | — | 80% of data used to teach the model patterns. |
-| **Test Set** | — | 20% of data held out and NEVER shown to the model during training. Used to evaluate honest accuracy. |
-| **Overfitting** | — | When a model memorizes training data instead of learning general patterns. Performs great on training data but poorly on new data. |
-| **Underfitting** | — | When a model is too simple to capture patterns. Poor on both training and test data. |
-| **Data Leakage** | — | When information from the test set accidentally influences training. Causes fake high accuracy. |
-| **Hyperparameter** | — | Settings we choose before training (e.g., n_estimators=300, max_depth=15). Not learned from data. |
-| **Regularization** | — | Techniques to prevent overfitting (e.g., limiting tree depth, dropout in neural networks). |
-
-### Random Forest Terms
-
-| Term | Meaning |
-|------|---------|
-| **Decision Tree** | A tree-shaped model that makes decisions by asking yes/no questions about features at each node. |
-| **Random Forest** | An ensemble of many decision trees. Each tree votes, and the majority wins. |
-| **n_estimators** | Number of trees in the forest (we use 200-300). |
-| **max_depth** | Maximum number of levels in each tree (we use 15). Deeper = more complex but more overfitting risk. |
-| **min_samples_split** | Minimum samples needed in a node before it can be split further (we use 10). |
-| **min_samples_leaf** | Minimum samples in each final leaf node (we use 5). |
-| **max_features='sqrt'** | At each split, consider only sqrt(n) random features instead of all. Makes trees diverse. |
-| **Feature Importance** | A score (0-1) showing how much each feature contributes to predictions. Computed from how often a feature is used in splits and how much it reduces impurity. |
-| **Ensemble** | Combining multiple models to get better results than any single model. Random Forest is an ensemble of trees. |
-| **Bagging** | Bootstrap Aggregating — each tree is trained on a random subset of data (with replacement). |
-
-### LSTM / Deep Learning Terms
-
-| Term | Meaning |
-|------|---------|
-| **LSTM** | Long Short-Term Memory — a type of recurrent neural network with memory cells that can learn long-term patterns. |
-| **RNN** | Recurrent Neural Network — a neural network designed for sequential data. LSTM is an improved version of RNN. |
-| **Sequential Model** | A Keras model where layers are stacked one after another in order. |
-| **Dense Layer** | A fully-connected layer where every neuron connects to every neuron in the next layer. |
-| **Dropout** | A regularization technique that randomly "turns off" a percentage of neurons during training to prevent overfitting. |
-| **ReLU** | Rectified Linear Unit activation: f(x) = max(0, x). Outputs x if positive, 0 if negative. Fast and effective. |
-| **Sigmoid** | Activation function: f(x) = 1/(1+e^(-x)). Squashes output to [0, 1] range. Used for binary classification output. |
-| **Epoch** | One complete pass through the entire training dataset. We train for up to 15 epochs. |
-| **Batch Size** | Number of samples processed before updating model weights. We use 128. |
-| **Binary Crossentropy** | Loss function for binary classification. Measures difference between predicted probability and true label. |
-| **Adam Optimizer** | Adaptive Moment Estimation — an optimization algorithm that automatically adjusts learning rates. Most popular optimizer in deep learning. |
-| **Early Stopping** | Stops training when validation loss stops improving to prevent overfitting. |
-| **Validation Split** | A portion (15%) of training data held out during training to monitor for overfitting. |
-| **return_sequences** | LSTM parameter. True = output at every timestep. False = output only the final timestep. |
-| **Feature Extractor** | Using a trained neural network's intermediate layers to extract learned representations (features) from data. |
-
-### SMOTE and Data Processing Terms
-
-| Term | Full Form | Meaning |
-|------|-----------|---------|
-| **SMOTE** | Synthetic Minority Over-sampling Technique | Creates artificial samples of the minority class (attacks) to balance the dataset. |
-| **Class Imbalance** | — | When one class has many more samples than another (80% Normal vs 20% Attack). |
-| **sampling_strategy=0.5** | — | Make minority class 50% the size of majority class (not full 1:1 balance). |
-| **fit_resample()** | — | SMOTE function that generates synthetic samples and returns the augmented dataset. |
-| **StandardScaler** | — | Normalizes features to mean=0, std=1. Formula: z = (x - mean) / std. |
-| **LabelEncoder** | — | Converts categorical text (e.g., "Car") to numbers (e.g., 2). |
-| **train_test_split** | — | Splits data into training and testing portions (80/20 in our case). |
-| **stratify=y** | — | Ensures the split maintains the same class ratio in both train and test sets. |
-| **random_state=42** | — | Seed for random number generator. Ensures reproducible results. 42 is a convention. |
-
-### Evaluation Metrics Terms
-
-| Term | Meaning |
-|------|---------|
-| **Accuracy** | (Correct predictions) / (Total predictions). Overall correctness measure. |
-| **Precision** | Of all predicted attacks, how many were real? TP / (TP + FP). Low precision = many false alarms. |
-| **Recall (Sensitivity)** | Of all actual attacks, how many did we catch? TP / (TP + FN). Low recall = missing attacks. |
-| **F1-Score** | Harmonic mean of precision and recall: 2 × (P × R) / (P + R). Balanced metric. |
-| **Confusion Matrix** | A 2×2 table showing TN, FP, FN, TP counts. |
-| **True Positive (TP)** | Attack correctly predicted as Attack. ✓ |
-| **True Negative (TN)** | Normal correctly predicted as Normal. ✓ |
-| **False Positive (FP)** | Normal incorrectly predicted as Attack (false alarm). ✗ |
-| **False Negative (FN)** | Attack incorrectly predicted as Normal (missed attack). ✗ — Most dangerous! |
-| **Cross-Validation** | Splitting training data into K folds and training/testing K times to get average accuracy. Honesty check. |
-| **StratifiedKFold** | Cross-validation that preserves class ratios in each fold. |
-
-### Fusion System Terms
-
-| Term | Meaning |
-|------|---------|
-| **Fusion** | Combining multiple detection systems into one for better overall performance. |
-| **Weighted Voting** | Each system's prediction is multiplied by a weight before combining. More reliable systems get higher weight. |
-| **predict_proba()** | Returns probability scores [0.0 to 1.0] instead of just 0/1 predictions. More nuanced for fusion. |
-| **Threshold** | The cutoff value for the fusion score. Score >= threshold → Attack. We use 0.45. |
-| **Defense-in-Depth** | Security principle: use multiple layers of protection so if one fails, others catch the threat. |
-
-### Encryption / Networking Terms
-
-| Term | Meaning |
-|------|---------|
-| **AES** | Advanced Encryption Standard — a symmetric encryption algorithm used to secure data. |
-| **Fernet** | A Python implementation of AES-128-CBC with HMAC authentication from the `cryptography` library. |
-| **Symmetric Encryption** | Same key for encryption and decryption (unlike asymmetric which uses public/private key pairs). |
-| **UDP** | User Datagram Protocol — a fast, connectionless network protocol. No guaranteed delivery. Used for real-time V2V. |
-| **Broadcast** | Sending a message to ALL devices on the local network simultaneously. |
-| **JSON** | JavaScript Object Notation — a text format for structured data (key-value pairs). |
-| **Socket** | A network endpoint for sending/receiving data between programs. |
-
-### Python Library Terms
-
-| Library | Purpose in Project |
-|---------|-------------------|
-| **pandas** | Data loading, cleaning, manipulation (DataFrames). |
-| **numpy** | Numerical operations, array manipulation. |
-| **scikit-learn** | ML models (RandomForest), preprocessing (LabelEncoder, StandardScaler), evaluation metrics. |
-| **imblearn** | SMOTE implementation for handling imbalanced datasets. |
-| **tensorflow/keras** | Deep learning framework for building and training the LSTM model. |
-| **joblib** | Saving and loading trained ML models to/from disk (.pkl files). |
-| **cryptography** | AES encryption/decryption for secure V2V communication. |
-
-
-## =========================================================================
-## END OF DOCUMENTATION
-## =========================================================================
-## This document covers every aspect of the Hybrid IDS project:
-## - What each file does and why
-## - Every line of code explained
-## - What each feature, parameter, and function means
-## - How accuracy is calculated and why it's trustworthy
-## - Complete glossary of all technical terms
-## =========================================================================
