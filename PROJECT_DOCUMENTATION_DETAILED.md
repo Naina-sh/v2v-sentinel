@@ -12,7 +12,6 @@
 
 
 
-## =========================================================================
 ## 1. PROJECT OVERVIEW
 
 ### What is this project?
@@ -59,7 +58,6 @@ We are predicting a **binary classification target**:
             +----> fusion_ids_system_v2.py (Fusion of Vehicle IDS + Network IDS)
 ```
 
-## =========================================================================
 ## 2. DATASETS USED
 
 ### Two datasets were used and merged together:
@@ -127,7 +125,6 @@ We are predicting a **binary classification target**:
 
 
 
-## =========================================================================
 ## 3. RANDOM FOREST MODEL WITH SMOTE (vehicle_model_smote_v2.py) 
 
 
@@ -312,7 +309,6 @@ importances = model.feature_importances_
 - Expected: "speed" and "delay" should have highest importance because
   attacks specifically manipulate these values (speed=200-350, delay=2-4).
 
-## =========================================================================
 ## 4. HYBRID LSTM + RANDOM FOREST MODEL (HybridModel_v2.py) — LINE BY LINE
 
 This is the main model of the project. It combines a deep learning model (LSTM)
@@ -519,7 +515,6 @@ rf.fit(X_train_combined, y_train_res)
 - If lstm_feat_X features have high importance, it means the LSTM learned
   patterns that the original features alone couldn't express.
 
-## =========================================================================
 ## 5. FUSION IDS SYSTEM (fusion_ids_system_v2.py)
 
 This file combines TWO different IDS systems into one "Fusion" system for
@@ -622,7 +617,6 @@ that doesn't use ML. Fusing ML + rules gives diversity in detection approaches.
 - **SAFE**: Neither system detected an attack. Normal traffic.
 
 
-## =========================================================================
 ## 6. ACCURACY ANALYSIS AND INTERPRETATION
 
 ### 6A. Expected Accuracy of Each Model
