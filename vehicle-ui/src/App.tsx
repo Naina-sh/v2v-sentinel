@@ -11,6 +11,7 @@ import type {
   Prediction,
   RunState,
 } from "./types";
+import VehicleNetwork from "./VehicleNetwork";
 import "./App.css";
 
 type TimelineEvent = Extract<AgentEvent, { type: "status" | "tool_call" | "tool_result" }>;
@@ -275,6 +276,8 @@ function App() {
             {running && <span className="spinner" />}
             <span>{status}</span>
           </div>
+
+          <VehicleNetwork alerts={alerts} selectedAlertId={selectedId} />
 
           {runState === "idle" && timeline.length === 0 ? (
             <div className="empty-state">
